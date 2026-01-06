@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Vision Analyzer</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #1e1e2f, #0f0f1a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    color: #fff;
+}
+
+.app {
+    width: 100%;
+    max-width: 1100px;
+    background: rgba(255,255,255,0.05);
+    backdrop-filter: blur(14px);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.header h1 {
+    font-size: 2.6em;
+    color: #7dd3fc;
+}
+
+.header p {
+    color: #cbd5f5;
+    margin-top: 10px;
+}
+
+.main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 25px;
+}
+
+.card {
+    background: rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 25px;
+}
+
+.upload-area {
+    border: 2px dashed #7dd3fc;
+    padding: 25px;
+    text-align: center;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+.upload-area:hover {
+    background: rgba(125,211,252,0.1);
+}
+
+.upload-area input {
+    display: none;
+}
+
+.preview {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.preview img {
+    max-width: 100%;
+    max-height: 300px;
+    border-radius: 12px;
+    display: none;
+}
+
+.controls {
+    display: flex;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+button {
+    flex: 1;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.btn-caption {
+    background: linear-gradient(135deg, #38bdf8, #6366f1);
+    color: #fff;
+}
+
+.btn-action {
+    background: linear-gradient(135deg, #a78bfa, #ec4899);
+    color: #fff;
+}
+
+button:hover {
+    transform: translateY(-2px);
+    opacity: 0.9;
+}
+
+.loading {
+    display: none;
+    margin-top: 15px;
+    text-align: center;
+    color: #7dd3fc;
+}
+
+.result h3 {
+    margin-bottom: 10px;
+    color: #7dd3fc;
+}
+
+.result p {
+    margin-bottom: 8px;
+    color: #e5e7eb;
+}
+
+.tag {
+    display: inline-block;
+    background: rgba(125,211,252,0.2);
+    padding: 6px 14px;
+    border-radius: 20px;
+    margin: 4px;
+    font-size: 0.9em;
+}
+
+.meta {
+    margin-top: 10px;
+    font-size: 0.9em;
+    color: #c7d2fe;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+    <div class="header">
+        <h1>Smart Vision Analyzer</h1>
+        <p>Deep Learning Based Image Captioning & Human Action Recognition</p>
+    </div>
+
+    <div class="main">
+
+        <!-- LEFT PANEL -->
+        <div class="card">
+            <label class="upload-area">
+                <input type="file" id="imageInput" accept="image/*">
+                <h3>Upload Image</h3>
+                <p>Click or drag an image here</p>
+            </label>
+
+            <div class="preview">
+                <img id="previewImage">
+            </div>
+
+            <div class="controls">
+                <button class="btn-caption" onclick="getCaption()">Generate Caption</button>
+                <button class="btn-action" onclick="getAction()">Detect Action</button>
+            </div>
+
+            <div class="loading" id="loading">Analyzing image...</div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="card result" id="output">
+            <h3>Results</h3>
+            <p>No analysis performed yet.</p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const API = "http://localhost:5000";
+
+const input = document.getElementById("imageInput");
+const preview = document.getElementById("previewImage");
+const output = document.getElementById("output");
+const loading = document.getElementById("loading");
+
+input.addEventListener("change", () => {
+    const file = input.files[0];
+    if (file) {
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = "block";
+        output.innerHTML = "<h3>Results</h3><p>Ready for analysis.</p>";
+    }
+});
+
+async function getCaption() {
+    if (!input.files[0]) return alert("Upload an image first");
+
+    loading.style.display = "block";
+    const form = new FormData();
+    form.append("image", input.files[0]);
+
+    const res = await fetch(API + "/caption", { method: "POST", body: form });
+    const data = await res.json();
+
+    output.innerHTML = `
+        <h3>Image Description</h3>
+        <p><strong>Caption:</strong> ${data.caption}</p>
+        <p><strong>Objects:</strong></p>
+        ${data.detected_objects.map(o => `<span class="tag">${o}</span>`).join("")}
+        <div class="meta">
+            Model: ${data.model_architecture}<br>
+            Feature Shape: ${data.cnn_output_shape}
+        </div>
+    `;
+    loading.style.display = "none";
+}
+
+async function getAction() {
+    if (!input.files[0]) return alert("Upload an image first");
+
+    loading.style.display = "block";
+    const form = new FormData();
+    form.append("image", input.files[0]);
+
+    const res = await fetch(API + "/action", { method: "POST", body: form });
+    const data = await res.json();
+
+    output.innerHTML += `
+        <hr style="margin:15px 0; border-color:rgba(255,255,255,0.1)">
+        <h3>Action Analysis</h3>
+        <p><strong>Action:</strong> <span class="tag">${data.action}</span></p>
+        <p><strong>Confidence:</strong> ${data.confidence}</p>
+        <div class="meta">
+            Model: ${data.model_architecture}<br>
+            Feature Shape: ${data.cnn_output_shape}
+        </div>
+    `;
+    loading.style.display = "none";
+}
+</script>
+
+</body>
+</html>
